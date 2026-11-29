@@ -23,7 +23,7 @@
 
   <!-- Navbar -->
   <header class="bg-gradient-to-r from-sky-700 to-blue-800 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
+    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5">
         <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm">
           <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-sky-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -31,19 +31,22 @@
           </svg>
         </div>
         <div>
-          <h1 class="font-bold text-lg leading-tight">ระบบแจ้งเปิด-ปิดน้ำ & เลขมิเตอร์</h1>
+          <h1 class="font-bold text-base sm:text-lg leading-tight">ระบบแจ้งเปิด-ปิดน้ำ & เลขมิเตอร์</h1>
           <p class="text-xs text-sky-200">ส่งแจ้งเตือน & รูปมิเตอร์เข้า Telegram</p>
         </div>
       </div>
 
-      <button type="button" onclick="openSettings()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-2 rounded-xl text-sm font-medium border border-white/20">
-        <span id="connectionDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-        <span>ตั้งค่า Telegram</span>
-      </button>
+      <div class="flex items-center gap-2">
+        <button type="button" id="shareLinkBtn" onclick="copyMagicLink()" class="hidden items-center gap-1.5 bg-emerald-500/90 hover:bg-emerald-500 active:scale-95 transition px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold shadow-xs">
+          <span>🔗</span>
+          <span class="hidden sm:inline">ส่งลิงก์ให้เพื่อน</span>
+        </button>
+
+        <button type="button" onclick="openSettings()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border border-white/20">
+          <span id="connectionDot" class="w-2.5 h-2.5 rounded-full bg-rose-400"></span>
+          <span>ตั้งค่า</span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -56,7 +59,7 @@
         <span class="text-xl mt-0.5">⚠️</span>
         <div class="text-sm">
           <p class="font-bold">ยังไม่ได้ระบุ Bot Token ของ Telegram</p>
-          <p class="text-amber-800 mt-0.5">Chat ID กลุ่มถูกตั้งค่าไว้แล้วค่ะ กรุณากด <b>"ตั้งค่า Telegram"</b> เพื่อใส่ Bot Token เพียงครั้งเดียวค่ะ</p>
+          <p class="text-amber-800 mt-0.5">Chat ID กลุ่มถูกตั้งค่าไว้แล้วค่ะ กรุณากด <b>"ตั้งค่า"</b> เพื่อใส่ Bot Token เพียงครั้งเดียว จากนั้นกดปุ่ม <b>"ส่งลิงก์ให้เพื่อน"</b> เพื่อให้คนอื่นใช้ได้ทันทีค่ะ</p>
         </div>
       </div>
       <button onclick="openSettings()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
@@ -294,6 +297,12 @@
           💾 บันทึกการตั้งค่า
         </button>
       </div>
+
+      <div class="pt-2 border-t border-slate-100">
+        <button type="button" onclick="copyMagicLink()" class="w-full bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold py-2.5 px-4 rounded-xl text-xs sm:text-sm transition flex items-center justify-center gap-2">
+          <span>🔗 คัดลอก Magic Link (ส่งให้ทีมงานเปิดใช้ได้ทันที)</span>
+        </button>
+      </div>
     </div>
   </div>
 
@@ -307,7 +316,7 @@
     // ==========================================
     // ตั้งค่าเริ่มต้นของ Telegram
     // ==========================================
-    const DEFAULT_BOT_TOKEN = ""; // ใส่ Bot Token ในเครื่องหมายคำพูดนี้ได้เลย (เช่น "9017278244:AAH...")
+    const DEFAULT_BOT_TOKEN = "";
     const DEFAULT_CHAT_ID = "-5485765356";
     // ==========================================
 
@@ -321,7 +330,55 @@
       return (localStorage.getItem('tg_chat_id') || DEFAULT_CHAT_ID).trim();
     }
 
+    // ตรวจสอบพารามิเตอร์จาก URL (Magic Link เช่น ?token=...&chat=...)
+    function applyMagicLinkParams() {
+      const params = new URLSearchParams(window.location.search);
+      const urlToken = params.get('token');
+      const urlChat = params.get('chat');
+      let updated = false;
+
+      if (urlToken) {
+        localStorage.setItem('tg_bot_token', urlToken.trim());
+        updated = true;
+      }
+      if (urlChat) {
+        localStorage.setItem('tg_chat_id', urlChat.trim());
+        updated = true;
+      }
+
+      if (updated) {
+        // ลบ token ออกจากแถบ URL เพื่อความสวยงามและไม่ให้เห็นค้างบนจอ
+        const cleanUrl = window.location.origin + window.location.pathname;
+        window.history.replaceState({}, document.title, cleanUrl);
+        showToast('เชื่อมต่อ Telegram อัตโนมัติจากลิงก์เรียบร้อยแล้ว!', '🔗');
+      }
+    }
+
+    // สร้างและคัดลอก Magic Link สำหรับส่งต่อให้คนอื่น
+    async function copyMagicLink() {
+      const token = getBotToken();
+      const chatId = getChatId();
+
+      if (!token || !chatId) {
+        openSettings();
+        showTestResult('กรุณาใส่ Bot Token และ Chat ID ก่อนสร้างลิงก์ส่งต่อค่ะ', false);
+        return;
+      }
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const magicUrl = `${baseUrl}?token=${encodeURIComponent(token)}&chat=${encodeURIComponent(chatId)}`;
+
+      try {
+        await navigator.clipboard.writeText(magicUrl);
+        showToast('คัดลอกลิงก์พร้อมใช้งานแล้ว! ส่งวางใน LINE ได้เลยค่ะ', '📋');
+      } catch (err) {
+        prompt('คัดลอกลิงก์ด้านล่างนี้ส่งให้ทีมงานได้เลยค่ะ:', magicUrl);
+      }
+    }
+
     window.addEventListener('DOMContentLoaded', () => {
+      applyMagicLinkParams();
+
       if (!localStorage.getItem('tg_chat_id') && DEFAULT_CHAT_ID) {
         localStorage.setItem('tg_chat_id', DEFAULT_CHAT_ID);
       }
@@ -433,13 +490,12 @@
 
     function autoFillFromText(text) {
       const filled = [];
-      // ลบช่องว่างระหว่างตัวอักษรไทยที่ OCR มักแทรกเข้ามา
       const compactThai = text.replace(/([ก-๛])\s+(?=[ก-๛])/g, '$1');
       const cleanText = compactThai.replace(/\s+/g, ' ');
       const reasonRadios = document.querySelectorAll('input[name="reason"]');
       let matchedReason = null;
 
-      // 1. ตรวจจับประเภทคำสั่ง (รองรับคำที่ OCR มักอ่านเพี้ยน เช่น น้ำ -> น้า/นํา)
+      // 1. ตรวจจับประเภทคำสั่ง
       if (/ปิด\s*น[้ำาํ]|ระงับ\s*น[้ำาํ]|ตัด\s*น[้ำาํ]/i.test(cleanText)) {
         document.getElementById('actionClose').checked = true;
         filled.push('ปิดน้ำ');
@@ -452,7 +508,7 @@
         filled.push('แจ้งเลขมิเตอร์น้ำ');
       }
 
-      // 2. ตรวจจับเลขห้อง/ยูนิต (รองรับทั้ง B2-0530, B2 - 530, B2 530)
+      // 2. ตรวจจับเลขห้อง/ยูนิต
       const unitMatches = [...cleanText.matchAll(/\b([A-Za-z]\d?\s*[-–—/\s]\s*\d{3,4})\b/g)];
       if (unitMatches.length > 0) {
         const fourDigit = unitMatches.find(m => /\d{4}/.test(m[1]));
@@ -462,14 +518,14 @@
         filled.push(`ห้อง ${formattedUnit}`);
       }
 
-      // 3. ตรวจจับเลขมิเตอร์น้ำ (รองรับคำที่เพี้ยน เช่น มิเตอร์น้า, มเตอร์, หน่วยน้า)
+      // 3. ตรวจจับเลขมิเตอร์น้ำ
       const meterMatch = cleanText.match(/(?:มิเตอร์\s*น[้ำาํ]?|มเตอร์\s*น[้ำาํ]?|หน่วย\s*น[้ำาํ]?|เลข\s*น[้ำาํ])\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i);
       if (meterMatch && meterMatch[1]) {
         document.getElementById('meterReading').value = meterMatch[1];
         filled.push(`มิเตอร์ ${meterMatch[1]}`);
       }
 
-      // 4. ตรวจจับเวลาตอบกลับในแชท (เช่น 4:54 PM)
+      // 4. ตรวจจับเวลาตอบกลับในแชท
       const timeMatches = [...cleanText.matchAll(/\b(\d{1,2}):(\d{2})\s*(AM|PM)?\b/gi)];
       if (timeMatches.length > 0) {
         const lastTime = timeMatches[timeMatches.length - 1];
@@ -572,15 +628,20 @@
       const chatId = getChatId();
       const dot = document.getElementById('connectionDot');
       const alertBox = document.getElementById('configAlert');
+      const shareBtn = document.getElementById('shareLinkBtn');
 
       if (token && chatId) {
         dot.classList.remove('bg-rose-400');
         dot.classList.add('bg-emerald-400');
         alertBox.classList.add('hidden');
+        shareBtn.classList.remove('hidden');
+        shareBtn.classList.add('flex');
       } else {
         dot.classList.remove('bg-emerald-400');
         dot.classList.add('bg-rose-400');
         alertBox.classList.remove('hidden');
+        shareBtn.classList.add('hidden');
+        shareBtn.classList.remove('flex');
       }
     }
 
