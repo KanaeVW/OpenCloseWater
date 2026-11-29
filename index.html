@@ -1,357 +1,36 @@
-<!DOCTYPE html>
-<html lang="th">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ระบบแจ้งเปิด - ปิดน้ำ & เลขมิเตอร์ (Water Control)</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <style>
-    body {
-      font-family: 'Sarabun', sans-serif;
-      background-color: #f1f5f9;
-    }
-    .radio-card:checked + div {
-      border-color: currentColor;
-      background-color: var(--bg-active);
-      box-shadow: 0 4px 12px -2px rgba(0, 0, 0, 0.08);
-    }
-  </style>
-</head>
-<body class="text-slate-800 min-h-screen flex flex-col">
+// ปรับภาพให้คมชัด (ขยาย 2 เท่า + ขาวดำคอนทราสต์สูง) ก่อนส่งให้ OCR อ่าน
+    function preprocessImageForOcr(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          const img = new Image();
+          img.onload = function() {
+            const scale = 2; // ขยาย 2 เท่าช่วยให้ฟอนต์ LINE เล็กๆ อ่านชัดขึ้นมาก
+            const canvas = document.createElement('canvas');
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            const ctx = canvas.getContext('2d');
 
-  <!-- Navbar -->
-  <header class="bg-gradient-to-r from-sky-700 to-blue-800 text-white shadow-md sticky top-0 z-30">
-    <div class="max-w-3xl mx-auto px-4 py-3.5 flex items-center justify-between">
-      <div class="flex items-center gap-2.5">
-        <div class="bg-white/15 p-2 rounded-xl backdrop-blur-sm">
-          <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-sky-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-          </svg>
-        </div>
-        <div>
-          <h1 class="font-bold text-lg leading-tight">ระบบแจ้งเปิด-ปิดน้ำ & เลขมิเตอร์</h1>
-          <p class="text-xs text-sky-200">ส่งแจ้งเตือน & รูปมิเตอร์เข้า Telegram</p>
-        </div>
-      </div>
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-      <button type="button" onclick="openSettings()" class="flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-2 rounded-xl text-sm font-medium border border-white/20">
-        <span id="connectionDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-        </svg>
-        <span>ตั้งค่า Telegram</span>
-      </button>
-    </div>
-  </header>
+            // แปลงเป็นขาวดำและเร่งคอนทราสต์เพื่อตัดพื้นหลังสีเขียว
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imgData.data;
+            for (let i = 0; i < data.length; i += 4) {
+              const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+              const contrasted = gray > 165 ? 255 : (gray < 95 ? 0 : gray);
+              data[i] = contrasted;
+              data[i + 1] = contrasted;
+              data[i + 2] = contrasted;
+            }
+            ctx.putImageData(imgData, 0, 0);
 
-  <!-- Main Content -->
-  <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-6 space-y-6">
-
-    <!-- Warning Banner if Bot Token missing -->
-    <div id="configAlert" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 flex items-start justify-between gap-3 shadow-sm">
-      <div class="flex items-start gap-3">
-        <span class="text-xl mt-0.5">⚠️</span>
-        <div class="text-sm">
-          <p class="font-bold">ยังไม่ได้ระบุ Bot Token ของ Telegram</p>
-          <p class="text-amber-800 mt-0.5">Chat ID กลุ่มถูกตั้งค่าไว้แล้วค่ะ กรุณากด <b>"ตั้งค่า Telegram"</b> เพื่อใส่ Bot Token เพียงครั้งเดียวค่ะ</p>
-        </div>
-      </div>
-      <button onclick="openSettings()" class="shrink-0 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">
-        ใส่ Token
-      </button>
-    </div>
-
-    <!-- Form Card -->
-    <form id="waterForm" onsubmit="handleSubmit(event)" class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-7 space-y-6">
-
-      <!-- 0. Auto-Fill จากรูปภาพแชท/ข้อความแจ้งงาน -->
-      <div class="bg-gradient-to-br from-indigo-50 to-sky-50 border border-indigo-200/80 rounded-2xl p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between gap-2 flex-wrap">
-          <div class="flex items-center gap-2">
-            <span class="text-lg">✨</span>
-            <div>
-              <h2 class="text-sm font-bold text-indigo-950">อ่านรูปภาพแชทเพื่อกรอกข้อมูลอัตโนมัติ (Auto-Fill)</h2>
-              <p class="text-xs text-indigo-700">เลือกรูปแคปหน้าจอ หรือกด <b>Ctrl+V</b> วางรูปที่แคปมาได้เลยค่ะ</p>
-            </div>
-          </div>
-          <button type="button" onclick="document.getElementById('ocrImageInput').click()" class="bg-indigo-600 hover:bg-indigo-700 active:scale-95 text-white text-xs font-semibold px-3.5 py-2 rounded-xl shadow-xs transition flex items-center gap-1.5">
-            <span>🖼️ เลือกรูปข้อความ</span>
-          </button>
-          <input type="file" id="ocrImageInput" accept="image/*" class="hidden" onchange="handleOcrImageUpload(event)">
-        </div>
-
-        <!-- OCR Status & Detected Text -->
-        <div id="ocrStatusBox" class="hidden rounded-xl p-3 text-xs bg-white/90 border border-indigo-100 space-y-1.5">
-          <div id="ocrProgressText" class="font-semibold text-indigo-700 flex items-center gap-2">
-            <span class="animate-spin">⏳</span> กำลังอ่านข้อความจากรูปภาพ...
-          </div>
-          <div id="ocrExtractedPreview" class="hidden text-slate-600 bg-slate-50 p-2 rounded-lg border border-slate-200/80 font-mono text-[11px] whitespace-pre-wrap max-h-24 overflow-y-auto"></div>
-        </div>
-      </div>
-
-      <!-- 1. ประเภทคำสั่ง เปิด / ปิดน้ำ / แจ้งเลขมิเตอร์ -->
-      <div>
-        <label class="block text-sm font-bold text-slate-700 mb-2.5">1. ประเภทการดำเนินการ <span class="text-rose-500">*</span></label>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <label class="cursor-pointer">
-            <input type="radio" name="actionType" id="actionOpen" value="เปิดน้ำ" class="sr-only radio-card" checked>
-            <div style="--bg-active: #ecfdf5;" class="border-2 border-slate-200 rounded-2xl p-3.5 text-emerald-700 hover:border-emerald-300 transition flex flex-col items-center justify-center gap-1 text-center h-full">
-              <span class="text-2xl">🟢</span>
-              <span class="font-bold text-sm sm:text-base">แจ้งเปิดน้ำ</span>
-              <span class="text-[11px] text-slate-500">เปิดวาล์วจ่ายน้ำเข้าห้อง</span>
-            </div>
-          </label>
-
-          <label class="cursor-pointer">
-            <input type="radio" name="actionType" id="actionClose" value="ปิดน้ำ" class="sr-only radio-card">
-            <div style="--bg-active: #fff1f2;" class="border-2 border-slate-200 rounded-2xl p-3.5 text-rose-700 hover:border-rose-300 transition flex flex-col items-center justify-center gap-1 text-center h-full">
-              <span class="text-2xl">🔴</span>
-              <span class="font-bold text-sm sm:text-base">แจ้งปิดน้ำ</span>
-              <span class="text-[11px] text-slate-500">ปิดวาล์วระงับการจ่ายน้ำ</span>
-            </div>
-          </label>
-
-          <label class="cursor-pointer">
-            <input type="radio" name="actionType" id="actionRead" value="แจ้งเลขมิเตอร์น้ำ" class="sr-only radio-card">
-            <div style="--bg-active: #eff6ff;" class="border-2 border-slate-200 rounded-2xl p-3.5 text-blue-700 hover:border-blue-300 transition flex flex-col items-center justify-center gap-1 text-center h-full">
-              <span class="text-2xl">🔵</span>
-              <span class="font-bold text-sm sm:text-base">แจ้งเลขมิเตอร์น้ำ</span>
-              <span class="text-[11px] text-slate-500">จดหน่วยน้ำส่งให้นิติฯ</span>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <!-- 2. เลขห้องยูนิต & 3. เลขมิเตอร์น้ำปัจจุบัน -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label for="unitNumber" class="block text-sm font-bold text-slate-700 mb-1.5">2. ห้อง / ยูนิต <span class="text-rose-500">*</span></label>
-          <input type="text" id="unitNumber" required placeholder="เช่น A1-0101 หรือ B2-0530"
-            class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition bg-slate-50/50">
-        </div>
-
-        <div>
-          <label for="meterReading" class="block text-sm font-bold text-slate-700 mb-1.5">3. เลขมิเตอร์น้ำปัจจุบัน <span class="text-rose-500">*</span></label>
-          <div class="relative">
-            <input type="text" id="meterReading" inputmode="decimal" required placeholder="เช่น 00124.5"
-              class="w-full rounded-xl border border-slate-300 pl-4 pr-16 py-3 text-base font-mono focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition bg-slate-50/50">
-            <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-500 bg-slate-200/70 px-2 py-1 rounded-md">หน่วย</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- 4. วันและเวลาที่ดำเนินการ -->
-      <div>
-        <div class="flex items-center justify-between mb-1.5">
-          <label for="actionDateTime" class="block text-sm font-bold text-slate-700">4. วันและเวลาที่ดำเนินการ <span class="text-rose-500">*</span></label>
-          <button type="button" onclick="setNowDateTime()" class="text-xs font-semibold text-sky-600 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 px-2.5 py-1 rounded-lg transition">
-            🕒 ใช้เวลาปัจจุบัน
-          </button>
-        </div>
-        <input type="datetime-local" id="actionDateTime" required
-          class="w-full rounded-xl border border-slate-300 px-4 py-3 text-base focus:outline-none focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition bg-slate-50/50">
-      </div>
-
-      <!-- 5. สาเหตุในการดำเนินการ -->
-      <div>
-        <label class="block text-sm font-bold text-slate-700 mb-2">5. สาเหตุ / รายละเอียดงาน <span class="text-rose-500">*</span></label>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5" id="reasonOptions">
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
-            <input type="radio" name="reason" value="เพิ่งเข้าพักอาศัย / รับโอนห้องชุด" checked onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">เพิ่งเข้าพักอาศัย / รับโอนห้อง</span>
-          </label>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
-            <input type="radio" name="reason" value="จดเลขมิเตอร์น้ำ / แจ้งหน่วยน้ำตามคำขอ" onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">จดเลขมิเตอร์น้ำ / แจ้งหน่วยน้ำ</span>
-          </label>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
-            <input type="radio" name="reason" value="เพื่อติดตั้งก๊อกน้ำระเบียง / เครื่องซักผ้า" onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">ติดตั้งก๊อกน้ำระเบียง / เครื่องซักผ้า</span>
-          </label>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
-            <input type="radio" name="reason" value="เพื่อเปลี่ยนอุปกรณ์ / ซ่อมแซมสุขภัณฑ์" onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">เปลี่ยนอุปกรณ์ / ซ่อมแซมสุขภัณฑ์</span>
-          </label>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
-            <input type="radio" name="reason" value="ตรวจพบน้ำรั่วซึมภายในห้อง / ท่อแตก" onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">ตรวจพบน้ำรั่วซึม / ท่อแตก</span>
-          </label>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition">
-            <input type="radio" name="reason" value="ย้ายออก / คืนห้องชุด" onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">ย้ายออก / คืนห้องชุด</span>
-          </label>
-          <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition sm:col-span-2">
-            <input type="radio" name="reason" value="อื่นๆ" onchange="toggleCustomReason()" class="w-4 h-4 text-sky-600 focus:ring-sky-500">
-            <span class="text-sm font-medium">อื่นๆ (ระบุเพิ่มเติม)</span>
-          </label>
-        </div>
-
-        <div id="customReasonBox" class="hidden mt-3">
-          <input type="text" id="customReasonText" placeholder="ระบุสาเหตุเพิ่มเติม..."
-            class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500">
-        </div>
-      </div>
-
-      <!-- 6. ผู้แจ้ง / หมายเหตุเพิ่มเติม -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div>
-          <label for="reporterName" class="block text-sm font-bold text-slate-700 mb-1.5">6. ชื่อผู้แจ้ง / เจ้าหน้าที่</label>
-          <input type="text" id="reporterName" placeholder="เช่น ช่างเอิร์น / นิติฯ"
-            class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
-        </div>
-        <div>
-          <label for="extraNote" class="block text-sm font-bold text-slate-700 mb-1.5">หมายเหตุเพิ่มเติม (ถ้ามี)</label>
-          <input type="text" id="extraNote" placeholder="เช่น เปิดวาล์วเรียบร้อย ไม่พบจุดรั่ว"
-            class="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 bg-slate-50/50">
-        </div>
-      </div>
-
-      <!-- 7. แนบรูปภาพหน้ามิเตอร์ -->
-      <div>
-        <label class="block text-sm font-bold text-slate-700 mb-1.5">7. แนบรูปหน้ามิเตอร์น้ำ <span class="text-slate-400 font-normal">(ส่งเข้า Telegram)</span></label>
-        
-        <div id="uploadDropzone" class="relative border-2 border-dashed border-slate-300 hover:border-sky-500 rounded-2xl p-6 text-center transition bg-slate-50/70 cursor-pointer" onclick="document.getElementById('meterPhoto').click()">
-          <input type="file" id="meterPhoto" accept="image/*" class="hidden" onchange="handleImageSelect(event)">
-          
-          <div id="uploadPlaceholder" class="space-y-2">
-            <div class="mx-auto w-12 h-12 rounded-full bg-sky-100 text-sky-600 flex items-center justify-center">
-              <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-              </svg>
-            </div>
-            <p class="text-sm font-semibold text-slate-700">แตะเพื่อถ่ายรูป หรือเลือกรูปหน้ามิเตอร์</p>
-            <p class="text-xs text-slate-400">รองรับไฟล์ JPG, PNG (ระบบจะย่อขนาดอัตโนมัติให้ส่งไว)</p>
-          </div>
-
-          <div id="previewContainer" class="hidden relative">
-            <img id="photoPreview" src="" alt="Preview มิเตอร์น้ำ" class="max-h-64 mx-auto rounded-xl shadow-sm object-contain">
-            <button type="button" onclick="removePhoto(event)" class="mt-3 inline-flex items-center gap-1 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-semibold px-3 py-1.5 rounded-lg transition">
-              🗑️ ลบรูปภาพนี้
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Submit Button -->
-      <button type="submit" id="submitBtn" class="w-full bg-sky-600 hover:bg-sky-700 active:scale-[0.99] text-white font-bold text-base py-3.5 px-6 rounded-xl shadow-md shadow-sky-600/20 transition flex items-center justify-center gap-2">
-        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-          <path d="M10.894 2.553a1 1 0 00-1.788 0l-7 14a1 1 0 001.169 1.409l5-1.429A1 1 0 009 15.571V11a1 1 0 112 0v4.571a1 1 0 00.725.962l5 1.428a1 1 0 001.17-1.408l-7-14z" />
-        </svg>
-        <span>ส่งแจ้งเตือนเข้า Telegram</span>
-      </button>
-
-    </form>
-
-    <!-- History Section -->
-    <section class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="font-bold text-base text-slate-800 flex items-center gap-2">
-          <span>📋 ประวัติการแจ้งล่าสุด (ในเครื่องนี้)</span>
-        </h2>
-        <button type="button" onclick="clearHistory()" class="text-xs text-slate-400 hover:text-rose-600 transition">ล้างประวัติ</button>
-      </div>
-      <div id="historyList" class="space-y-3 text-sm">
-        <p class="text-slate-400 text-center py-4">ยังไม่มีประวัติการส่งรายการ</p>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- Settings Modal -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-5">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="font-bold text-lg text-slate-800">ตั้งค่าการเชื่อมต่อ Telegram</h3>
-        <button onclick="closeSettings()" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
-      </div>
-
-      <div class="space-y-4">
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1">Telegram Bot Token <span class="text-rose-500">*</span></label>
-          <input type="text" id="botTokenInput" placeholder="เช่น 9017278244:AAHOZP0RxK..."
-            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-500">
-        </div>
-
-        <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1">Telegram Chat ID (กลุ่มหรือบุคคล) <span class="text-rose-500">*</span></label>
-          <input type="text" id="chatIdInput" placeholder="เช่น -5485765356 (กลุ่มต้องมีเครื่องหมายลบ)"
-            class="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-sky-500">
-          <p class="text-xs text-slate-500 mt-1">💡 หากเป็นกลุ่ม อย่าลืมใส่เครื่องหมายลบ <b>(-)</b> นำหน้าตัวเลข</p>
-        </div>
-
-        <div id="testResultBox" class="hidden text-xs p-3 rounded-xl font-medium"></div>
-      </div>
-
-      <div class="grid grid-cols-2 gap-3 pt-2">
-        <button type="button" onclick="testTelegramConnection()" id="testConnBtn" class="border border-slate-300 hover:bg-slate-50 text-slate-700 font-semibold py-2.5 px-4 rounded-xl text-sm transition">
-          📡 ทดสอบส่งข้อความ
-        </button>
-        <button type="button" onclick="saveSettings()" class="bg-sky-600 hover:bg-sky-700 text-white font-semibold py-2.5 px-4 rounded-xl text-sm transition shadow-sm">
-          💾 บันทึกการตั้งค่า
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden bg-slate-900 text-white px-5 py-3 rounded-full shadow-xl text-sm font-medium items-center gap-2">
-    <span id="toastIcon">✅</span>
-    <span id="toastMsg">ส่งข้อมูลเรียบร้อยแล้ว</span>
-  </div>
-
-  <script>
-    // ==========================================
-    // ตั้งค่าเริ่มต้นของ Telegram (ฝังไว้ในโค้ดเลย)
-    // ==========================================
-    const DEFAULT_BOT_TOKEN = ""; // ใส่ Bot Token ในเครื่องหมายคำพูดนี้ได้เลย (เช่น "9017278244:AAH...")
-    const DEFAULT_CHAT_ID = "-5485765356";
-    // ==========================================
-
-    let compressedImageBlob = null;
-
-    function getBotToken() {
-      return (localStorage.getItem('tg_bot_token') || DEFAULT_BOT_TOKEN).trim();
-    }
-
-    function getChatId() {
-      return (localStorage.getItem('tg_chat_id') || DEFAULT_CHAT_ID).trim();
-    }
-
-    window.addEventListener('DOMContentLoaded', () => {
-      // บันทึกค่าเริ่มต้นลง localStorage อัตโนมัติถ้ายังไม่มี
-      if (!localStorage.getItem('tg_chat_id') && DEFAULT_CHAT_ID) {
-        localStorage.setItem('tg_chat_id', DEFAULT_CHAT_ID);
-      }
-      if (!localStorage.getItem('tg_bot_token') && DEFAULT_BOT_TOKEN) {
-        localStorage.setItem('tg_bot_token', DEFAULT_BOT_TOKEN);
-      }
-
-      setNowDateTime();
-      loadSavedReporter();
-      checkConfigStatus();
-      renderHistory();
-    });
-
-    window.addEventListener('paste', (event) => {
-      const items = (event.clipboardData || event.originalEvent.clipboardData).items;
-      for (const item of items) {
-        if (item.type.indexOf('image') === 0) {
-          const file = item.getAsFile();
-          processOcrFile(file);
-          break;
-        }
-      }
-    });
-
-    function handleOcrImageUpload(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      processOcrFile(file);
-      event.target.value = '';
+            canvas.toBlob((blob) => resolve(blob), 'image/png');
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
     }
 
     async function processOcrFile(file) {
@@ -361,10 +40,11 @@
 
       statusBox.classList.remove('hidden');
       previewBox.classList.add('hidden');
-      progressText.innerHTML = `<span class="animate-spin">⏳</span> <span>กำลังอ่านข้อความจากรูปภาพ... (อาจใช้เวลา 2-5 วินาที)</span>`;
+      progressText.innerHTML = `<span class="animate-spin">⏳</span> <span>กำลังปรับความคมชัดและอ่านข้อความ...</span>`;
 
       try {
-        const result = await Tesseract.recognize(file, 'tha+eng', {
+        const enhancedBlob = await preprocessImageForOcr(file);
+        const result = await Tesseract.recognize(enhancedBlob, 'tha+eng', {
           logger: m => {
             if (m.status === 'recognizing text') {
               const pct = Math.round(m.progress * 100);
@@ -379,10 +59,10 @@
 
         const filledItems = autoFillFromText(rawText);
         if (filledItems.length > 0) {
-          progressText.innerHTML = `✅ <span class="text-emerald-700">กรอกข้อมูลอัตโนมัติแล้ว: ${filledItems.join(', ')}</span>`;
+          progressText.innerHTML = `✅ <span class="text-emerald-700">ดึงข้อมูลสำเร็จ: ${filledItems.join(' | ')}</span>`;
           showToast(`Auto-fill สำเร็จ: ${filledItems.join(', ')}`, '✨');
         } else {
-          progressText.innerHTML = `ℹ️ <span class="text-amber-700">อ่านข้อความได้แล้ว แต่ไม่พบรูปแบบเลขห้องหรือคำสั่งที่ชัดเจน</span>`;
+          progressText.innerHTML = `ℹ️ <span class="text-amber-700">อ่านข้อความได้แล้ว ลองแคปเฉพาะกล่องข้อความจะแม่นยำขึ้นค่ะ</span>`;
         }
       } catch (err) {
         progressText.innerHTML = `❌ <span class="text-rose-700">ไม่สามารถอ่านรูปภาพนี้ได้ กรุณาลองใหม่อีกครั้ง</span>`;
@@ -391,33 +71,64 @@
 
     function autoFillFromText(text) {
       const filled = [];
-      const cleanText = text.replace(/\s+/g, ' ');
+      // ลบช่องว่างระหว่างตัวอักษรไทยที่ OCR มักแทรกเข้ามา
+      const compactThai = text.replace(/([ก-๛])\s+(?=[ก-๛])/g, '$1');
+      const cleanText = compactThai.replace(/\s+/g, ' ');
       const reasonRadios = document.querySelectorAll('input[name="reason"]');
       let matchedReason = null;
 
-      // 1. ตรวจจับประเภทคำสั่ง: ขอเลขน้ำ / ปิดน้ำ / เปิดน้ำ
-      if (/ขอ\s*เลข\s*น้ำ|ขอ\s*เลข\s*มิเตอร์|จด\s*มิเตอร์|เช็ก\s*เลข\s*น้ำ|เช็ค\s*เลข\s*น้ำ|เลข\s*น้ำ\s*ห้อง/i.test(cleanText)) {
+      // 1. ตรวจจับประเภทคำสั่ง (รองรับคำที่ OCR มักอ่านเพี้ยน เช่น น้ำ -> น้า/นํา)
+      if (/ปิด\s*น[้ำาํ]|ระงับ\s*น[้ำาํ]|ตัด\s*น[้ำาํ]/i.test(cleanText)) {
+        document.getElementById('actionClose').checked = true;
+        filled.push('ปิดน้ำ');
+      } else if (/เปิด\s*น[้ำาํ]|ปล่อย\s*น[้ำาํ]/i.test(cleanText)) {
+        document.getElementById('actionOpen').checked = true;
+        filled.push('เปิดน้ำ');
+      } else if (/ขอ\s*เลข|จด\s*มิเตอร์|เช็[คก]\s*เลข|เลข\s*มิเตอร์|เลข\s*น[้ำาํ]/i.test(cleanText)) {
         document.getElementById('actionRead').checked = true;
         matchedReason = 'จดเลขมิเตอร์น้ำ / แจ้งหน่วยน้ำตามคำขอ';
-        filled.push('ประเภท: แจ้งเลขมิเตอร์น้ำ');
-      } else if (/ปิด\s*น้ำ|ระงับ\s*น้ำ|ตัด\s*น้ำ/i.test(cleanText)) {
-        document.getElementById('actionClose').checked = true;
-        filled.push('ประเภท: ปิดน้ำ');
-      } else if (/เปิด\s*น้ำ|ปล่อย\s*น้ำ/i.test(cleanText)) {
-        document.getElementById('actionOpen').checked = true;
-        filled.push('ประเภท: เปิดน้ำ');
+        filled.push('แจ้งเลขมิเตอร์น้ำ');
       }
 
-      // 2. ตรวจจับเลขห้อง/ยูนิต
-      const unitMatch = cleanText.match(/\b([A-Za-z]\d?\s*[-–—/]\s*\d{3,4})\b/) ||
-                        cleanText.match(/\b([A-Za-z]\d\s+\d{3,4})\b/);
-      if (unitMatch) {
-        const formattedUnit = unitMatch[1].toUpperCase().replace(/\s*[-–—/\s]\s*/, '-');
+      // 2. ตรวจจับเลขห้อง/ยูนิต (รองรับทั้ง B2-0530, B2 - 530, B2 530)
+      const unitMatches = [...cleanText.matchAll(/\b([A-Za-z]\d?\s*[-–—/\s]\s*\d{3,4})\b/g)];
+      if (unitMatches.length > 0) {
+        const fourDigit = unitMatches.find(m => /\d{4}/.test(m[1]));
+        const chosenRaw = fourDigit ? fourDigit[1] : unitMatches[0][1];
+        const formattedUnit = normalizeUnitCode(chosenRaw);
         document.getElementById('unitNumber').value = formattedUnit;
         filled.push(`ห้อง ${formattedUnit}`);
       }
 
-      // 3. ตรวจจับสาเหตุจากคีย์เวิร์ด
+      // 3. ตรวจจับเลขมิเตอร์น้ำ (รองรับคำที่เพี้ยน เช่น มิเตอร์น้า, มเตอร์, หน่วยน้า)
+      const meterMatch = cleanText.match(/(?:มิเตอร์\s*น[้ำาํ]?|มเตอร์\s*น[้ำาํ]?|หน่วย\s*น[้ำาํ]?|เลข\s*น[้ำาํ])\s*[:=\-]?\s*(\d+(?:\.\d+)?)/i);
+      if (meterMatch && meterMatch[1]) {
+        document.getElementById('meterReading').value = meterMatch[1];
+        filled.push(`มิเตอร์ ${meterMatch[1]}`);
+      }
+
+      // 4. ตรวจจับเวลาตอบกลับในแชท (เช่น 4:54 PM)
+      const timeMatches = [...cleanText.matchAll(/\b(\d{1,2}):(\d{2})\s*(AM|PM)?\b/gi)];
+      if (timeMatches.length > 0) {
+        const lastTime = timeMatches[timeMatches.length - 1];
+        let hours = parseInt(lastTime[1], 10);
+        const minutes = parseInt(lastTime[2], 10);
+        const ampm = (lastTime[3] || '').toUpperCase();
+
+        if (ampm === 'PM' && hours < 12) hours += 12;
+        if (ampm === 'AM' && hours === 12) hours = 0;
+
+        if (hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59) {
+          const dtInput = document.getElementById('actionDateTime');
+          const currentVal = dtInput.value ? new Date(dtInput.value) : new Date();
+          currentVal.setHours(hours, minutes, 0, 0);
+          currentVal.setMinutes(currentVal.getMinutes() - currentVal.getTimezoneOffset());
+          dtInput.value = currentVal.toISOString().slice(0, 16);
+          filled.push(`เวลา ${String(hours).padStart(2, '0')}:${String(minutes).padStart(2, '0')} น.`);
+        }
+      }
+
+      // 5. ตรวจจับสาเหตุจากคีย์เวิร์ด
       if (!matchedReason) {
         if (/เข้าพัก|รับโอน|โอนห้อง|ย้ายเข้า/i.test(cleanText)) {
           matchedReason = 'เพิ่งเข้าพักอาศัย / รับโอนห้องชุด';
@@ -425,7 +136,7 @@
           matchedReason = 'เพื่อติดตั้งก๊อกน้ำระเบียง / เครื่องซักผ้า';
         } else if (/เปลี่ยน|ซ่อม|สุขภัณฑ์|อุปกรณ์|วาล์ว/i.test(cleanText)) {
           matchedReason = 'เพื่อเปลี่ยนอุปกรณ์ / ซ่อมแซมสุขภัณฑ์';
-        } else if (/รั่ว|ซึม|แตก|น้ำหยด/i.test(cleanText)) {
+        } else if (/รั่ว|ซึม|แตก|น[้ำาํ]หยด/i.test(cleanText)) {
           matchedReason = 'ตรวจพบน้ำรั่วซึมภายในห้อง / ท่อแตก';
         } else if (/ย้ายออก|คืนห้อง/i.test(cleanText)) {
           matchedReason = 'ย้ายออก / คืนห้องชุด';
@@ -439,371 +150,7 @@
             toggleCustomReason();
           }
         });
-        filled.push('สาเหตุ');
       }
 
       return filled;
     }
-
-    function setNowDateTime() {
-      const now = new Date();
-      now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-      document.getElementById('actionDateTime').value = now.toISOString().slice(0, 16);
-    }
-
-    function loadSavedReporter() {
-      const savedName = localStorage.getItem('wc_reporter_name') || 'ช่างเอิร์น';
-      document.getElementById('reporterName').value = savedName;
-    }
-
-    function toggleCustomReason() {
-      const selected = document.querySelector('input[name="reason"]:checked').value;
-      const customBox = document.getElementById('customReasonBox');
-      if (selected === 'อื่นๆ') {
-        customBox.classList.remove('hidden');
-        document.getElementById('customReasonText').required = true;
-      } else {
-        customBox.classList.add('hidden');
-        document.getElementById('customReasonText').required = false;
-      }
-    }
-
-    function openSettings() {
-      document.getElementById('botTokenInput').value = getBotToken();
-      document.getElementById('chatIdInput').value = getChatId();
-      document.getElementById('testResultBox').classList.add('hidden');
-      document.getElementById('settingsModal').classList.remove('hidden');
-    }
-
-    function closeSettings() {
-      document.getElementById('settingsModal').classList.add('hidden');
-    }
-
-    function saveSettings() {
-      const token = document.getElementById('botTokenInput').value.trim();
-      const chatId = document.getElementById('chatIdInput').value.trim();
-
-      if (!token || !chatId) {
-        showTestResult('กรุณากรอกทั้ง Bot Token และ Chat ID ให้ครบถ้วนค่ะ', false);
-        return;
-      }
-
-      localStorage.setItem('tg_bot_token', token);
-      localStorage.setItem('tg_chat_id', chatId);
-      checkConfigStatus();
-      closeSettings();
-      showToast('บันทึกการตั้งค่า Telegram เรียบร้อยแล้ว', '✅');
-    }
-
-    function checkConfigStatus() {
-      const token = getBotToken();
-      const chatId = getChatId();
-      const dot = document.getElementById('connectionDot');
-      const alertBox = document.getElementById('configAlert');
-
-      if (token && chatId) {
-        dot.classList.remove('bg-rose-400');
-        dot.classList.add('bg-emerald-400');
-        alertBox.classList.add('hidden');
-      } else {
-        dot.classList.remove('bg-emerald-400');
-        dot.classList.add('bg-rose-400');
-        alertBox.classList.remove('hidden');
-      }
-    }
-
-    function showTestResult(message, isSuccess) {
-      const box = document.getElementById('testResultBox');
-      box.textContent = (isSuccess ? '✅ ' : '❌ ') + message;
-      box.className = `text-xs p-3 rounded-xl font-medium ${isSuccess ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-800 border border-rose-200'}`;
-      box.classList.remove('hidden');
-    }
-
-    async function testTelegramConnection() {
-      const token = document.getElementById('botTokenInput').value.trim();
-      const chatId = document.getElementById('chatIdInput').value.trim();
-      const btn = document.getElementById('testConnBtn');
-
-      if (!token || !chatId) {
-        showTestResult('กรุณากรอก Bot Token และ Chat ID ก่อนทดสอบค่ะ', false);
-        return;
-      }
-
-      btn.disabled = true;
-      btn.textContent = 'กำลังทดสอบ...';
-
-      try {
-        const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: '🔔 <b>ทดสอบการเชื่อมต่อสำเร็จ!</b>\nระบบแจ้งเปิด-ปิดน้ำ & เลขมิเตอร์พร้อมใช้งานแล้วค่ะ 💧',
-            parse_mode: 'HTML'
-          })
-        });
-        const data = await res.json();
-        if (data.ok) {
-          showTestResult('ส่งข้อความทดสอบเข้า Telegram สำเร็จแล้วค่ะ!', true);
-        } else {
-          showTestResult(`ไม่สำเร็จ: ${data.description}`, false);
-        }
-      } catch (err) {
-        showTestResult('เกิดข้อผิดพลาดในการเชื่อมต่ออินเทอร์เน็ต', false);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = '📡 ทดสอบส่งข้อความ';
-      }
-    }
-
-    function handleImageSelect(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const canvas = document.createElement('canvas');
-          const MAX_WIDTH = 1280;
-          const MAX_HEIGHT = 1280;
-          let width = img.width;
-          let height = img.height;
-
-          if (width > height) {
-            if (width > MAX_WIDTH) {
-              height *= MAX_WIDTH / width;
-              width = MAX_WIDTH;
-            }
-          } else {
-            if (height > MAX_HEIGHT) {
-              width *= MAX_HEIGHT / height;
-              height = MAX_HEIGHT;
-            }
-          }
-
-          canvas.width = width;
-          canvas.height = height;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, width, height);
-
-          canvas.toBlob((blob) => {
-            compressedImageBlob = blob;
-            document.getElementById('photoPreview').src = URL.createObjectURL(blob);
-            document.getElementById('uploadPlaceholder').classList.add('hidden');
-            document.getElementById('previewContainer').classList.remove('hidden');
-          }, 'image/jpeg', 0.82);
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function removePhoto(event) {
-      event.stopPropagation();
-      compressedImageBlob = null;
-      document.getElementById('meterPhoto').value = '';
-      document.getElementById('photoPreview').src = '';
-      document.getElementById('previewContainer').classList.add('hidden');
-      document.getElementById('uploadPlaceholder').classList.remove('hidden');
-    }
-
-    function formatThaiDateTime(isoString) {
-      const date = new Date(isoString);
-      return date.toLocaleString('th-TH', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
-      }) + ' น.';
-    }
-
-    async function handleSubmit(event) {
-      event.preventDefault();
-
-      const token = getBotToken();
-      const chatId = getChatId();
-
-      if (!token || !chatId) {
-        openSettings();
-        showTestResult('กรุณาใส่ Bot Token ก่อนส่งข้อมูลค่ะ (Chat ID ถูกใส่ให้เรียบร้อยแล้ว)', false);
-        return;
-      }
-
-      const actionType = document.querySelector('input[name="actionType"]:checked').value;
-      const unitNumber = document.getElementById('unitNumber').value.trim().toUpperCase();
-      const meterReading = document.getElementById('meterReading').value.trim();
-      const actionDateTime = document.getElementById('actionDateTime').value;
-      const reasonSelected = document.querySelector('input[name="reason"]:checked').value;
-      const reason = reasonSelected === 'อื่นๆ' ? document.getElementById('customReasonText').value.trim() : reasonSelected;
-      const reporterName = document.getElementById('reporterName').value.trim();
-      const extraNote = document.getElementById('extraNote').value.trim();
-
-      if (reporterName) {
-        localStorage.setItem('wc_reporter_name', reporterName);
-      }
-
-      const formattedTime = formatThaiDateTime(actionDateTime);
-      let statusEmoji = '🟢';
-      let headerTitle = `แจ้ง${actionType}`;
-      if (actionType === 'ปิดน้ำ') statusEmoji = '🔴';
-      if (actionType === 'แจ้งเลขมิเตอร์น้ำ') {
-        statusEmoji = '🔵';
-        headerTitle = 'แจ้งเลขมิเตอร์น้ำ';
-      }
-
-      let messageText = `${statusEmoji} <b>${headerTitle}</b>\n`;
-      messageText += `━━━━━━━━━━━━━━━━━━\n`;
-      messageText += `🏠 <b>ห้อง/ยูนิต:</b> <code>${escapeHtml(unitNumber)}</code>\n`;
-      messageText += `📟 <b>เลขมิเตอร์ปัจจุบัน:</b> <code>${escapeHtml(meterReading)}</code> หน่วย\n`;
-      messageText += `🕒 <b>วัน-เวลา:</b> ${escapeHtml(formattedTime)}\n`;
-      messageText += `📌 <b>สาเหตุ/งาน:</b> ${escapeHtml(reason)}\n`;
-      if (reporterName) messageText += `👷 <b>ผู้แจ้ง:</b> ${escapeHtml(reporterName)}\n`;
-      if (extraNote) messageText += `📝 <b>หมายเหตุ:</b> ${escapeHtml(extraNote)}\n`;
-      messageText += `━━━━━━━━━━━━━━━━━━`;
-
-      const submitBtn = document.getElementById('submitBtn');
-      const originalBtnHTML = submitBtn.innerHTML;
-      submitBtn.disabled = true;
-      submitBtn.innerHTML = `<span class="animate-spin">⏳</span> <span>กำลังส่งข้อมูลเข้า Telegram...</span>`;
-
-      try {
-        let response;
-        if (compressedImageBlob) {
-          const formData = new FormData();
-          formData.append('chat_id', chatId);
-          formData.append('photo', compressedImageBlob, `meter_${unitNumber}.jpg`);
-          formData.append('caption', messageText);
-          formData.append('parse_mode', 'HTML');
-
-          response = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
-            method: 'POST',
-            body: formData
-          });
-        } else {
-          response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: messageText,
-              parse_mode: 'HTML'
-            })
-          });
-        }
-
-        const result = await response.json();
-
-        if (result.ok) {
-          saveToHistory({
-            actionType,
-            unitNumber,
-            meterReading,
-            formattedTime,
-            reason,
-            reporterName,
-            hasPhoto: !!compressedImageBlob
-          });
-
-          showToast(`ส่ง${headerTitle} ห้อง ${unitNumber} เรียบร้อยแล้ว!`, '✅');
-          
-          document.getElementById('unitNumber').value = '';
-          document.getElementById('meterReading').value = '';
-          document.getElementById('extraNote').value = '';
-          document.getElementById('customReasonText').value = '';
-          document.getElementById('ocrStatusBox').classList.add('hidden');
-          setNowDateTime();
-          if (compressedImageBlob) {
-            removePhoto(new Event('click'));
-          }
-        } else {
-          alert(`ส่งไม่สำเร็จ: ${result.description}`);
-        }
-      } catch (error) {
-        alert('เกิดข้อผิดพลาดในการส่งข้อมูล กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่อีกครั้งค่ะ');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.innerHTML = originalBtnHTML;
-      }
-    }
-
-    function escapeHtml(text) {
-      const div = document.createElement('div');
-      div.textContent = text;
-      return div.innerHTML;
-    }
-
-    function saveToHistory(item) {
-      const history = JSON.parse(localStorage.getItem('wc_history') || '[]');
-      history.unshift({ ...item, id: Date.now() });
-      if (history.length > 20) history.pop();
-      localStorage.setItem('wc_history', JSON.stringify(history));
-      renderHistory();
-    }
-
-    function renderHistory() {
-      const history = JSON.parse(localStorage.getItem('wc_history') || '[]');
-      const container = document.getElementById('historyList');
-
-      if (history.length === 0) {
-        container.innerHTML = `<p class="text-slate-400 text-center py-4">ยังไม่มีประวัติการส่งรายการ</p>`;
-        return;
-      }
-
-      container.innerHTML = history.map(item => {
-        let badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
-        let badgeLabel = '🟢 เปิดน้ำ';
-        if (item.actionType === 'ปิดน้ำ') {
-          badgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
-          badgeLabel = '🔴 ปิดน้ำ';
-        } else if (item.actionType === 'แจ้งเลขมิเตอร์น้ำ') {
-          badgeClass = 'bg-blue-100 text-blue-800 border-blue-200';
-          badgeLabel = '🔵 แจ้งเลขมิเตอร์';
-        }
-
-        return `
-          <div class="border border-slate-200 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50/50">
-            <div class="space-y-1">
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="text-xs font-bold px-2.5 py-0.5 rounded-full border ${badgeClass}">
-                  ${badgeLabel}
-                </span>
-                <span class="font-bold text-slate-800">ห้อง ${escapeHtml(item.unitNumber)}</span>
-                <span class="text-xs font-mono bg-sky-100 text-sky-800 px-2 py-0.5 rounded-md font-semibold">
-                  มิเตอร์: ${escapeHtml(item.meterReading || '-')}
-                </span>
-                ${item.hasPhoto ? '<span class="text-xs text-slate-500">📷 แนบรูป</span>' : ''}
-              </div>
-              <p class="text-xs text-slate-600">${escapeHtml(item.reason)}</p>
-            </div>
-            <div class="text-xs text-slate-400 sm:text-right shrink-0">
-              <div>${escapeHtml(item.formattedTime)}</div>
-              ${item.reporterName ? `<div>โดย: ${escapeHtml(item.reporterName)}</div>` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function clearHistory() {
-      if (confirm('ต้องการล้างประวัติการแจ้งทั้งหมดในเครื่องนี้ใช่ไหมคะ?')) {
-        localStorage.removeItem('wc_history');
-        renderHistory();
-      }
-    }
-
-    function showToast(msg, icon = '✅') {
-      const toast = document.getElementById('toast');
-      document.getElementById('toastMsg').textContent = msg;
-      document.getElementById('toastIcon').textContent = icon;
-      toast.classList.remove('hidden');
-      toast.classList.add('flex');
-      setTimeout(() => {
-        toast.classList.add('hidden');
-        toast.classList.remove('flex');
-      }, 3500);
-    }
-  </script>
-</body>
-</html>
